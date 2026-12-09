@@ -1,0 +1,31 @@
+{
+  "model": "Achta/gemma-4-E4B-it-distilled-awq",
+  "hardware": "NVIDIA L4 16GB",
+  "docker_image": "vllm/vllm-openai:v0.23.0-cu129",
+  "cuda": "13",
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 64
+  },
+  "measurements": [
+    {
+      "max_new_tokens": 32,
+      "j_per_sample": 25.3,
+      "note": "polluted by Triton JIT warm-up on the first batch; not a steady-state figure"
+    },
+    {
+      "max_new_tokens": 40,
+      "j_per_sample": 11.8,
+      "note": "steady state after two warm-up batches; this is the figure submitted for the challenge"
+    },
+    {
+      "max_new_tokens": 48,
+      "j_per_sample": 11.3,
+      "note": "steady state; essentially flat compared to max_new_tokens=40"
+    }
+  ],
+  "comparison_round_1_top_1": 35.05,
+  "comparison_base_model": 99.71,
+  "unit": "J/sample"
+}

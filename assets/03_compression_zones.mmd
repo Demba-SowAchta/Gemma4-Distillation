@@ -1,0 +1,68 @@
+flowchart TB
+    %% ============================================================
+    %% Where exactly the eta compression intervenes
+    %% ============================================================
+
+    IN["input_ids"] --> ET
+    IN --> EP
+
+    subgraph EMBZ["Embedding tables"]
+        ET["embed_tokens<br/>262144 × 2560"]:::quant
+        EP["embed_tokens_per_layer<br/>262144 × 10752"]:::qat
+    end
+
+    ET --> RS["residual stream h₀"]
+    EP --> PLEOUT["42 × 256 PLE slices"]
+
+    subgraph LAYER["Each of the 42 decoder layers"]
+        direction TB
+        subgraph ATTN["Self-attention"]
+            Q["q_proj"]:::quant
+            K["k_proj"]:::quant
+            V["v_proj"]:::quant
+            OP["o_proj"]:::quant
+        end
+        subgraph MLP["Gated MLP"]
+            GP["gate_proj"]:::quant
+            UP["up_proj"]:::quant
+            DP["down_proj"]:::quant
+        end
+        subgraph PLEINJ["PLE injection"]
+            PG["per_layer_input_gate"]:::qat
+            PP["per_layer_projection"]:::qat
+        end
+        RMS1["RMSNorm"]:::bf16
+        RMS2["RMSNorm"]:::bf16
+    end
+
+    RS --> LAYER
+    PLEOUT --> PG
+
+    LAYER --> FN["Final RMSNorm"]:::bf16
+    FN --> LMH["lm_head<br/>tied with embed_tokens"]:::bf16tied
+    LMH --> OUT["logits"]
+
+    subgraph TOWERS["Multimodal towers — untouched, BF16 preserved"]
+        direction LR
+        VT["vision_tower<br/>16 × GemmaVisEncoderLayer<br/>patch_embedder.input_proj"]:::bf16preserve
+        AT["audio_tower<br/>12 × Conformer layer<br/>ffw_layer_1.linear / ffw_layer_2.linear"]:::bf16preserve
+        MM["multi_modal_projector"]:::bf16preserve
+    end
+    VT --> MM
+    AT --> MM
+    MM --> RS
+
+    %% ----- Legend -----
+    subgraph LEG["Legend — intervention zones"]
+        direction TB
+        L1["Stage 2 — GPTQ W4A16<br/>touched during post-training"]:::quant
+        L2["Stage 1 — QAT distillation<br/>then frozen W4A16"]:::qat
+        L3["Preserved BF16<br/>normalisations and tied head"]:::bf16
+        L4["Preserved BF16<br/>towers not touched"]:::bf16preserve
+    end
+
+    classDef quant fill:#1e40af,stroke:#1e3a8a,color:#fff;
+    classDef qat fill:#7c3aed,stroke:#5b21b6,color:#fff;
+    classDef bf16 fill:#e5e7eb,stroke:#6b7280,color:#111827;
+    classDef bf16tied fill:#fde68a,stroke:#b45309,color:#422006;
+    classDef bf16preserve fill:#c2410c,stroke:#9a3412,color:#fff;

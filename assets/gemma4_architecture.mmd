@@ -1,0 +1,33 @@
+flowchart TB
+    subgraph TOP[Gemma4ForConditionalGeneration]
+        direction TB
+        subgraph LM[language_model — W4A16]
+            direction TB
+            E1[embed_tokens<br/>262144 × 2560]
+            E2[embed_tokens_per_layer<br/>262144 × 10752<br/>PLE path]
+            L0[42 Gemma4TextDecoderLayer]
+            L0 --> S1[24 decode-only layers<br/>self-attn + MLP]
+            L0 --> S2[18 pre-fill / KV-shared layers<br/>global KV cache]
+            NORM[RMSNorm]
+            HEAD[lm_head<br/>tied with embed_tokens]
+        end
+        subgraph VT[vision_tower — BF16 preserved]
+            VPE[patch_embedder.input_proj]
+            VL[16 × GemmaVisEncoderLayer]
+        end
+        subgraph AT[audio_tower — BF16 preserved]
+            AC[audio_feature_extractor]
+            AL[12 × Conformer layer<br/>ffw_layer_1.linear<br/>ffw_layer_2.linear]
+        end
+        MM[multi_modal_projector]
+    end
+    E1 --> L0
+    E2 --> L0
+    L0 --> NORM --> HEAD
+    VL --> MM
+    AL --> MM
+    MM --> L0
+
+    style LM fill:#1e40af,stroke:#1e3a8a,color:#fff
+    style VT fill:#c2410c,stroke:#9a3412,color:#fff
+    style AT fill:#c2410c,stroke:#9a3412,color:#fff

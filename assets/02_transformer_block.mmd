@@ -1,0 +1,72 @@
+flowchart TB
+    %% ============================================================
+    %% Gemma 4 — one Gemma4TextDecoderLayer, as designed by Google
+    %% ============================================================
+
+    IN["h_in ∈ ℝ^(B,T,2560)<br/>residual stream"]
+    PLEIN["ple_slice_i ∈ ℝ^256<br/>from embed_tokens_per_layer"]
+
+    %% -------- Self-attention sublayer with GQA + PROPE + optional KV share
+    subgraph ATTN["Self-attention sublayer"]
+        direction TB
+        N1["RMSNorm"]
+        subgraph PROJ["Query / Key / Value projections — GQA 8:1"]
+            direction LR
+            Q["q_proj<br/>2560 → 8 × 256<br/>8 Q heads"]
+            K["k_proj<br/>2560 → 1 × 256<br/>1 KV head"]
+            V["v_proj<br/>2560 → 1 × 256<br/>K = V on global layers"]
+        end
+        PROPE["PROPE<br/>partial RoPE on<br/>first r × head_dim"]
+        KVSH{"KV-shared?<br/>layer ∈ pre-fill subset"}
+        KVCACHE[("KV cache<br/>local or aliased")]
+        SDPA["Scaled dot-product attention<br/>softmax(QKᵀ/√d)·V"]
+        OPROJ["o_proj<br/>8 × 256 → 2560"]
+        RES1(("+ residual"))
+        N1 --> PROJ
+        PROJ --> PROPE
+        PROPE --> KVSH
+        KVSH -->|"yes, 18 layers"| KVCACHE
+        KVSH -->|"no, 24 layers"| KVCACHE
+        KVCACHE --> SDPA
+        SDPA --> OPROJ
+        OPROJ --> RES1
+    end
+
+    IN --> N1
+    IN -. "skip connection" .-> RES1
+
+    %% -------- Gated MLP sublayer
+    subgraph MLP["Gated MLP sublayer — SwiGLU"]
+        direction TB
+        N2["RMSNorm"]
+        GP["gate_proj<br/>2560 → 10240"]
+        UP["up_proj<br/>2560 → 10240"]
+        ACT["SiLU"]
+        MUL(("× element-wise"))
+        DP["down_proj<br/>10240 → 2560"]
+        RES2(("+ residual"))
+        N2 --> GP
+        N2 --> UP
+        GP --> ACT --> MUL
+        UP --> MUL
+        MUL --> DP --> RES2
+    end
+
+    RES1 --> N2
+    RES1 -. "skip connection" .-> RES2
+
+    %% -------- Per-Layer Embedding injection
+    PLEIN --> PLEGATE["per_layer_input_gate<br/>256 → 2560"]
+    PLEGATE --> PLEADD(("+ residual"))
+    RES2 --> PLEADD
+    PLEADD --> OUT["h_out ∈ ℝ^(B,T,2560)<br/>to next layer"]
+
+    classDef attnStyle fill:#fecaca,stroke:#991b1b,color:#450a0a;
+    classDef mlpStyle fill:#bbf7d0,stroke:#166534,color:#052e16;
+    classDef pleStyle fill:#fde68a,stroke:#b45309,color:#422006;
+    classDef ioStyle fill:#e0e7ff,stroke:#3730a3,color:#1e1b4b;
+
+    class ATTN,N1,PROJ,Q,K,V,PROPE,KVSH,KVCACHE,SDPA,OPROJ,RES1 attnStyle
+    class MLP,N2,GP,UP,ACT,MUL,DP,RES2 mlpStyle
+    class PLEIN,PLEGATE,PLEADD pleStyle
+    class IN,OUT ioStyle

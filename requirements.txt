@@ -1,0 +1,21 @@
+# Core training / quantisation stack used by the eta pipeline.
+# Pin on versions that were actually tested on A100 (Stage 1) and L4 (Stage 2).
+
+torch>=2.4.0
+transformers>=4.46.0
+accelerate>=1.0.0
+datasets>=3.0.0
+safetensors>=0.4.5
+
+# Stage 2 — GPTQ W4A16
+llmcompressor>=0.3.0
+compressed-tensors>=0.7.1
+
+# Serving / benchmark
+vllm==0.23.0
+
+# Metrics and bookkeeping
+codecarbon>=2.5.0
+numpy>=1.26
+pyyaml>=6.0.1
+pillow>=10.0.0

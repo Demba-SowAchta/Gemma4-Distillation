@@ -1,0 +1,7 @@
+flowchart LR
+    A[google/gemma-4-E4B-it<br/>BF16, 7.94B params] --> B[Stage 1<br/>Flash-Aware PLE Distillation<br/>QAT snap-to-INT4 grid]
+    B --> C[Teacher outputs<br/>+ aligned PLE weights]
+    C --> D[Stage 2<br/>GPTQ W4A16 Quantisation<br/>language_model only]
+    D --> E[Preserve BF16<br/>audio_tower + vision_tower]
+    E --> F[Achta/gemma-4-E4B-it-distilled-awq<br/>pack-quantised W4A16]
+    F --> G[vLLM 0.23 eval<br/>L4 16GB CUDA 13]

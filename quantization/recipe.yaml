@@ -1,0 +1,43 @@
+# GPTQ W4A16 recipe — Stage 2 of the eta pipeline.
+#
+# The scheme is W4A16 with 128-element groups and per-column activation order,
+# which is what vLLM 0.23 loads natively through its GPTQ-marlin kernel. The
+# ignore list keeps the two multimodal towers in BF16 because their custom
+# Linear subclasses do not expose a top-level `weight` attribute and therefore
+# crash vLLM's ReplicatedLinear wrapper at load time (see docs/debugging_journey.md).
+
+quantization:
+  method: GPTQ
+  scheme: W4A16
+  group_size: 128
+  activation_order: weight
+  block_size: 128
+  percdamp: 0.01
+  symmetric: true
+
+targets:
+  - Linear
+
+ignore:
+  # vision tower (16 GemmaVis encoder layers, patch embedder, projection head)
+  - "vision_tower.*"
+  - "model.vision_tower.*"
+  # audio tower (12 Conformer layers with ffw_layer_1.linear / ffw_layer_2.linear)
+  - "audio_tower.*"
+  - "model.audio_tower.*"
+  # multimodal projector bridging towers to language_model
+  - "multi_modal_projector.*"
+  # lm_head stays FP, tied with embed_tokens (quantised separately)
+  - "lm_head"
+
+calibration:
+  dataset: HuggingFaceH4/ultrachat_200k
+  split: "train_sft[:256]"
+  max_sequence_length: 2048
+  num_samples: 256
+
+export:
+  format: compressed-tensors
+  pack_quantized: true          # required for vllm 0.23 GPTQ-marlin kernel
+  save_tokenizer: true
+  save_recipe: true

@@ -1,0 +1,11 @@
+{
+  "_comment": "Sampling values imposed by the PEReN Resilient AI Challenge 2026 rules. max_new_tokens=40 is the value that gave the best steady-state energy figure on L4 (11.8 J/sample) and still produced coherent completions in the final validation (see benchmark/results.json).",
+  "do_sample": true,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "top_k": 64,
+  "max_new_tokens": 40,
+  "repetition_penalty": 1.0,
+  "pad_token_id": 0,
+  "eos_token_id": [1, 106]
+}

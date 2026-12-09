@@ -1,0 +1,44 @@
+flowchart TB
+    %% ============================================================
+    %% Gemma 4 — complete forward pass from input tokens to logits
+    %% ============================================================
+
+    IN["input_ids<br/>shape (B, T)"]
+
+    subgraph EMB["Two-table embedding — Gemma4TextScaledWordEmbedding"]
+        direction LR
+        E1["embed_tokens<br/>262144 × 2560<br/>scale × √2560"]
+        E2["embed_tokens_per_layer<br/>262144 × 10752<br/>sliced into 42 × 256"]
+    end
+
+    IN --> E1
+    IN --> E2
+    E1 --> H0["h₀ ∈ ℝ^(B,T,2560)<br/>residual stream"]
+    E2 --> PLE["PLE buffer<br/>42 slices of 256 floats<br/>per token"]
+
+    subgraph STACK["42 × Gemma4TextDecoderLayer"]
+        direction TB
+        L1["Layer 0 — decode-only"]
+        L2["Layer 1 — decode-only"]
+        L3["... 22 more decode-only ..."]
+        L4["Layer 23 — decode-only"]
+        L5["Layer 24 — pre-fill / KV-shared"]
+        L6["Layer 25 — pre-fill / KV-shared"]
+        L7["... 15 more pre-fill ..."]
+        L8["Layer 41 — pre-fill / KV-shared"]
+        L1 --> L2 --> L3 --> L4 --> L5 --> L6 --> L7 --> L8
+    end
+
+    H0 --> L1
+    PLE -. "per-layer slice added to residual" .-> STACK
+
+    L8 --> FN["Final RMSNorm"]
+    FN --> LMH["lm_head<br/>tied with embed_tokens<br/>→ ℝ^(B,T,262144)"]
+    LMH --> OUT["logits<br/>softmax → next token"]
+
+    classDef embStyle fill:#dbeafe,stroke:#1e40af,color:#0c1e40;
+    classDef stackStyle fill:#e9d5ff,stroke:#6b21a8,color:#1e1b4b;
+    classDef ioStyle fill:#fde68a,stroke:#b45309,color:#422006;
+    class EMB,E1,E2 embStyle
+    class STACK,L1,L2,L3,L4,L5,L6,L7,L8 stackStyle
+    class IN,OUT ioStyle

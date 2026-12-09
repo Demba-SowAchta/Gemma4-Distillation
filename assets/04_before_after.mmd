@@ -1,0 +1,75 @@
+flowchart LR
+    %% ============================================================
+    %% One decoder block — before and after the eta compression
+    %% ============================================================
+
+    subgraph BEFORE["Before — base model, BF16 everywhere"]
+        direction TB
+        BIN["h_in :: bf16, shape 2560"]
+        BN1["RMSNorm<br/>bf16"]
+        BQ["q_proj<br/>bf16, 2560 × 2048<br/>5.24 M params × 2 bytes"]
+        BK["k_proj<br/>bf16, 2560 × 256<br/>0.66 M params × 2 bytes"]
+        BV["v_proj<br/>bf16, 2560 × 256"]
+        BO["o_proj<br/>bf16, 2048 × 2560"]
+        BN2["RMSNorm<br/>bf16"]
+        BGP["gate_proj<br/>bf16, 2560 × 10240<br/>26.2 M params × 2 bytes"]
+        BUP["up_proj<br/>bf16, 2560 × 10240"]
+        BDP["down_proj<br/>bf16, 10240 × 2560"]
+        BPLE["per_layer_input_gate<br/>bf16, 256 × 2560"]
+        BOUT["h_out :: bf16"]
+
+        BIN --> BN1 --> BQ
+        BN1 --> BK
+        BN1 --> BV
+        BQ --> BO
+        BK --> BO
+        BV --> BO
+        BO --> BN2
+        BN2 --> BGP
+        BN2 --> BUP
+        BGP --> BDP
+        BUP --> BDP
+        BDP --> BPLE --> BOUT
+    end
+
+    subgraph AFTER["After eta — W4A16 pack + preserved norms"]
+        direction TB
+        AIN["h_in :: bf16, shape 2560"]
+        AN1["RMSNorm<br/>bf16 preserved"]
+        AQ["q_proj<br/>INT4 packed + bf16 scales<br/>128-element groups"]
+        AK["k_proj<br/>INT4 packed + bf16 scales"]
+        AV["v_proj<br/>INT4 packed + bf16 scales"]
+        AO["o_proj<br/>INT4 packed + bf16 scales"]
+        AN2["RMSNorm<br/>bf16 preserved"]
+        AGP["gate_proj<br/>INT4 packed<br/>≈ 4× smaller on disk"]
+        AUP["up_proj<br/>INT4 packed"]
+        ADP["down_proj<br/>INT4 packed"]
+        APLE["per_layer_input_gate<br/>INT4 packed<br/>pre-aligned by QAT"]
+        AOUT["h_out :: bf16"]
+
+        AIN --> AN1 --> AQ
+        AN1 --> AK
+        AN1 --> AV
+        AQ --> AO
+        AK --> AO
+        AV --> AO
+        AO --> AN2
+        AN2 --> AGP
+        AN2 --> AUP
+        AGP --> ADP
+        AUP --> ADP
+        ADP --> APLE --> AOUT
+    end
+
+    BEFORE -. "per layer: ~95 MB BF16" .-> AFTER
+    AFTER -. "per layer: ~24 MB W4A16" .-> AFTEREND["≈ 4× reduction<br/>on the language model"]
+
+    classDef bf16 fill:#e5e7eb,stroke:#6b7280,color:#111827;
+    classDef w4a16 fill:#1e40af,stroke:#1e3a8a,color:#fff;
+    classDef preserved fill:#fde68a,stroke:#b45309,color:#422006;
+    classDef io fill:#dbeafe,stroke:#1e40af,color:#0c1e40;
+
+    class BN1,BQ,BK,BV,BO,BN2,BGP,BUP,BDP,BPLE bf16
+    class AQ,AK,AV,AO,AGP,AUP,ADP,APLE w4a16
+    class AN1,AN2 preserved
+    class BIN,BOUT,AIN,AOUT,AFTEREND io

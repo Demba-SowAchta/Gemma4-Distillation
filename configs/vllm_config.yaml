@@ -1,0 +1,25 @@
+# vLLM engine configuration for the eta checkpoint under the PEReN Resilient AI
+# Challenge 2026 evaluation Docker image (vllm/vllm-openai:v0.23.0-cu129).
+#
+# The L4 has 16 GB of VRAM; the base model needs more than that in BF16, so the
+# combination of W4A16 packed weights, FP8 KV cache and enforce_eager=true is
+# what makes the checkpoint load and run at all. max_model_len is pinned to
+# 2048 because the challenge probe set never asks for more.
+
+model: Achta/gemma-4-E4B-it-distilled-awq
+
+# Memory budget
+max_model_len: 2048
+kv_cache_dtype: fp8                 # halves KV cache vs BF16 with negligible quality loss
+gpu_memory_utilization: 0.85        # leaves headroom for Triton kernels
+
+# Execution
+enforce_eager: true                 # skip CUDA graphs; compile budget is tiny on L4
+trust_remote_code: true             # Gemma 4 ships custom modules
+tensor_parallel_size: 1
+
+# Quantisation backend — picked up from the checkpoint's config.json
+# quantization: compressed-tensors  # (left unset; auto-detected from the model)
+
+# Serving options kept at defaults; sampling is set per request to match
+# the imposed values: T=1.0, top_p=0.95, top_k=64.

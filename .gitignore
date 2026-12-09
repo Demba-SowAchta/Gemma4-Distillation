@@ -1,0 +1,51 @@
+# Checkpoints and caches
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+*.pth
+*.gguf
+checkpoints/
+ple-distilled/
+eta/
+.cache/
+.hf_cache/
+
+# CodeCarbon
+emissions.csv
+.codecarbon/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+logs/
+runs/
+wandb/
+
+# Local scratch
+scratch/
+tmp/
+tmpruns/
